@@ -16,15 +16,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping
-        run: |
-          curl -fsS --retry 3 --retry-delay 20 https://fevyxfqwfzbnufysykip.supabase.co/functions/v1/nixi-msg
-      # GitHub coupe les tâches planifiées d'un dépôt public sans activité depuis 60 jours :
-      # une fois par mois, on note la date du dernier ping pour garder le dépôt actif.
+        run: curl -fsS --retry 3 --retry-delay 20 https://fevyxfqwfzbnufysykip.supabase.co/functions/v1/nixi-msg
       - uses: actions/checkout@v4
-        if: ${{ github.event_name == 'workflow_dispatch' || (github.event.schedule && (github.run_number % 8 == 1)) }}
+      # GitHub coupe les tâches planifiées d'un dépôt public sans activité depuis 60 jours :
+      # environ une fois par mois (1 ping sur 8), on note la date pour garder le dépôt actif.
       - name: Garder le dépôt actif
-        if: ${{ github.event_name == 'workflow_dispatch' || (github.event.schedule && (github.run_number % 8 == 1)) }}
+        env:
+          RUN: ${{ github.run_number }}
+          EVENT: ${{ github.event_name }}
         run: |
+          if [ "$EVENT" != "workflow_dispatch" ] && [ $((RUN % 8)) -ne 1 ]; then exit 0; fi
           date -u +"%Y-%m-%d %H:%M UTC" > .github/dernier-ping.txt
           git config user.name "nixi-ping"
           git config user.email "nixi-ping@users.noreply.github.com"
