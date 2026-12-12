@@ -1,0 +1,33 @@
+# Garde le serveur de messagerie de Nixi éveillé.
+# Supabase met en pause les projets gratuits après 7 jours sans activité :
+# ce ping passe deux fois par semaine (lundi et jeudi à 7 h, heure de Paris en hiver).
+name: Ping serveur Nixi
+
+on:
+  schedule:
+    - cron: "0 6 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 https://fevyxfqwfzbnufysykip.supabase.co/functions/v1/nixi-msg
+      # GitHub coupe les tâches planifiées d'un dépôt public sans activité depuis 60 jours :
+      # une fois par mois, on note la date du dernier ping pour garder le dépôt actif.
+      - uses: actions/checkout@v4
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event.schedule && (github.run_number % 8 == 1)) }}
+      - name: Garder le dépôt actif
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event.schedule && (github.run_number % 8 == 1)) }}
+        run: |
+          date -u +"%Y-%m-%d %H:%M UTC" > .github/dernier-ping.txt
+          git config user.name "nixi-ping"
+          git config user.email "nixi-ping@users.noreply.github.com"
+          git add .github/dernier-ping.txt
+          git commit -m "Ping serveur Nixi" || exit 0
+          git push
